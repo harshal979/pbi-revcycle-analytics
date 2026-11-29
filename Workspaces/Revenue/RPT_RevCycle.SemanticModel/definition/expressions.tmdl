@@ -1,0 +1,16 @@
+/// SQL analytics endpoint of the stage warehouse. Set by deployment rule in Test and Prod; set manually in the Dev workspace after each Git sync.
+expression pSqlEndpoint = "SET_BY_DEPLOYMENT_RULE" meta [IsParameterQuery = true, IsParameterQueryRequired = true, Type = "Text"]
+	lineageTag: 8d0599ff-5371-474d-ae8e-926d03b63133
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Text
+
+/// Warehouse name. Identical in all three stages; the parameter exists so a deployment rule is available if the names ever diverge.
+expression pWarehouse = "SET_BY_DEPLOYMENT_RULE" meta [IsParameterQuery = true, IsParameterQueryRequired = true, Type = "Text"]
+	lineageTag: 4565dd5e-7be2-408f-91c0-76584f8c49e7
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Text
+

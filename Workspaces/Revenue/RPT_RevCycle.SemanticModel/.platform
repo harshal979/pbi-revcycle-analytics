@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "RPT_RevCycle"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "9f2c1d84-6b3a-4e51-ae70-2c5d8f1b4a93"
+  }
+}
