@@ -1,0 +1,214 @@
+table fact_claim
+	lineageTag: baba413d-faa2-446c-bc66-073091f84caa
+
+	measure 'Claim Count' = COUNTROWS ( fact_claim )
+		formatString: #,0
+		displayFolder: 01 Volume
+		lineageTag: 63425110-38b4-4d92-af34-8f51081a2476
+
+	/// Filtered, not summed: is_denied is Boolean and SUM on a Boolean fails in DAX.
+	measure 'Denied Claims' = CALCULATE ( [Claim Count], fact_claim[is_denied] = TRUE () )
+		formatString: #,0
+		displayFolder: 01 Volume
+		lineageTag: ce5dff58-fff2-4f18-9462-d9dd772e1659
+
+	measure 'Total Charges' = SUM ( fact_claim[charge_amount] )
+		formatString: #,0
+		displayFolder: 02 Money
+		lineageTag: e9a397cc-5cda-401a-8678-80d1e77c9408
+
+	measure 'Total Allowed' = SUM ( fact_claim[allowed_amount] )
+		formatString: #,0
+		displayFolder: 02 Money
+		lineageTag: 6e6404c3-48dd-4af3-bf25-06eb6fbd1c05
+
+	measure 'Total Paid' = SUM ( fact_claim[paid_amount] )
+		formatString: #,0
+		displayFolder: 02 Money
+		lineageTag: 7e88116e-7a38-4e18-a814-f4b0546e0a8e
+
+	measure 'Total Adjustments' = SUM ( fact_claim[adjustment_amount] )
+		formatString: #,0
+		displayFolder: 02 Money
+		lineageTag: 73558e3e-da53-4264-bd6e-c35412d402b6
+
+	measure 'Denied Charges' = CALCULATE ( [Total Charges], fact_claim[is_denied] = TRUE () )
+		formatString: #,0
+		displayFolder: 02 Money
+		lineageTag: 478ea1ac-fb04-4181-b807-4363a134e7fe
+
+	measure 'Avg Charge per Claim' = DIVIDE ( [Total Charges], [Claim Count] )
+		formatString: #,0.00
+		displayFolder: 02 Money
+		lineageTag: c9ef8904-dc95-4977-8e7d-d2fc18d1727f
+
+	measure 'Collection Rate %' = DIVIDE ( [Total Paid], [Total Charges] )
+		formatString: 0.0%
+		displayFolder: 03 Rates
+		lineageTag: 65802052-a5c7-46ce-8867-3ce0124b4d1a
+
+	measure 'Denial Rate %' = DIVIDE ( [Denied Claims], [Claim Count] )
+		formatString: 0.0%
+		displayFolder: 03 Rates
+		lineageTag: 2a6f715a-5628-44b1-bea2-9e67aafba8ef
+
+	measure 'Avg Days in AR' = AVERAGE ( fact_claim[days_in_ar] )
+		formatString: 0.0
+		displayFolder: 03 Rates
+		lineageTag: 95e34b87-5e35-4c9e-a064-86112d118c00
+
+	/// Equals Total Charges at the grand total; differs by month because a claim posted 1-14 days after service can fall in the next month.
+	measure 'Charges (Posted Basis)' =
+			CALCULATE (
+			    [Total Charges],
+			    USERELATIONSHIP ( fact_claim[posted_date_key], dim_date[date_key] )
+			)
+		formatString: #,0
+		displayFolder: 04 Date basis
+		lineageTag: 3a6c6f59-079b-41a8-af0d-cdd39d1743b8
+
+	measure 'First Service Date' = MINX ( fact_claim, RELATED ( dim_date[full_date] ) )
+		formatString: dd mmm yyyy
+		displayFolder: 05 Environment
+		lineageTag: f1e83b69-ce3b-472b-8fc3-3dea88d65f66
+
+	measure 'Last Service Date' = MAXX ( fact_claim, RELATED ( dim_date[full_date] ) )
+		formatString: dd mmm yyyy
+		displayFolder: 05 Environment
+		lineageTag: a715787a-7c04-40e7-89d4-26bde066e344
+
+	/// Reads the stage the model is bound to. If the report in Test shows Dev's fingerprint, the deployment rule did not take.
+	measure 'Stage Fingerprint' =
+			VAR Claims = [Claim Count]
+			VAR Lo = [First Service Date]
+			VAR Hi = [Last Service Date]
+			RETURN
+			    FORMAT ( Claims, "#,0" ) & " claims   "
+			        & FORMAT ( Lo, "dd mmm yyyy" ) & "  -  "
+			        & FORMAT ( Hi, "dd mmm yyyy" )
+		displayFolder: 05 Environment
+		lineageTag: 7cba632b-6ced-488e-aa03-ad33bdcf292e
+
+	column claim_id
+		dataType: int64
+		isHidden
+		lineageTag: be88b2a1-59bc-4553-8229-52f51501837d
+		summarizeBy: none
+		sourceColumn: claim_id
+
+	column service_date_key
+		dataType: int64
+		isHidden
+		lineageTag: 92d2b699-edd8-4e88-ad1a-273385990f5f
+		summarizeBy: none
+		sourceColumn: service_date_key
+
+	column posted_date_key
+		dataType: int64
+		isHidden
+		lineageTag: 366b554a-5892-4490-9499-8692d8c7585e
+		summarizeBy: none
+		sourceColumn: posted_date_key
+
+	column payer_key
+		dataType: int64
+		isHidden
+		lineageTag: ad0c7760-aa91-4ae4-9029-3bb4aee701d2
+		summarizeBy: none
+		sourceColumn: payer_key
+
+	column provider_key
+		dataType: int64
+		isHidden
+		lineageTag: e396cc20-cc20-49ae-a278-0a5c2523c9f4
+		summarizeBy: none
+		sourceColumn: provider_key
+
+	column service_line_key
+		dataType: int64
+		isHidden
+		lineageTag: 33aaea90-294a-46fa-b218-ec83625e0855
+		summarizeBy: none
+		sourceColumn: service_line_key
+
+	column charge_amount
+		dataType: decimal
+		isHidden
+		lineageTag: cc7bfd43-9a5c-45d3-9dd6-d9f8f44adbf6
+		summarizeBy: none
+		sourceColumn: charge_amount
+
+	column allowed_amount
+		dataType: decimal
+		isHidden
+		lineageTag: ab13213e-51f7-496d-aae6-0967daef9bbd
+		summarizeBy: none
+		sourceColumn: allowed_amount
+
+	column paid_amount
+		dataType: decimal
+		isHidden
+		lineageTag: 5e8c0796-ddba-4072-89ec-778956d52983
+		summarizeBy: none
+		sourceColumn: paid_amount
+
+	column adjustment_amount
+		dataType: decimal
+		isHidden
+		lineageTag: e82dc5dd-5f5e-4e42-8e66-0e863f561d9f
+		summarizeBy: none
+		sourceColumn: adjustment_amount
+
+	column is_denied
+		dataType: boolean
+		isHidden
+		lineageTag: 1e9e29d6-baca-4fdd-bf6c-bde202e6c4c3
+		summarizeBy: none
+		sourceColumn: is_denied
+
+	column denial_reason_code
+		dataType: string
+		lineageTag: b471ac1f-6c2d-4d94-9615-3cf344d8cdf5
+		sourceColumn: denial_reason_code
+
+	column days_in_ar
+		dataType: int64
+		isHidden
+		lineageTag: 0aa2a417-b527-48bc-9dab-cbc9e5942702
+		summarizeBy: none
+		sourceColumn: days_in_ar
+
+	column ar_band =
+			SWITCH (
+			    TRUE (),
+			    fact_claim[days_in_ar] <= 30, "0-30",
+			    fact_claim[days_in_ar] <= 60, "31-60",
+			    fact_claim[days_in_ar] <= 90, "61-90",
+			    "91-120"
+			)
+		dataType: string
+		lineageTag: ba7cb008-5986-42c4-bec7-d402c14b5696
+		sortByColumn: ar_band_sort
+
+	column ar_band_sort =
+			SWITCH (
+			    TRUE (),
+			    fact_claim[days_in_ar] <= 30, 1,
+			    fact_claim[days_in_ar] <= 60, 2,
+			    fact_claim[days_in_ar] <= 90, 3,
+			    4
+			)
+		dataType: int64
+		isHidden
+		lineageTag: b5407035-1f30-4555-93f1-a6ff970ac453
+		summarizeBy: none
+
+	partition fact_claim = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pSqlEndpoint, pWarehouse),
+				    Data   = Source{[Schema="dbo", Item="fact_claim"]}[Data]
+				in
+				    Data
+

@@ -1,0 +1,39 @@
+table dim_payer
+	lineageTag: d7ce4210-c7b8-4cdf-9702-ee47dcc32692
+
+	column payer_key
+		dataType: int64
+		isHidden
+		lineageTag: ca333f46-cb5a-4090-9a27-6bb30e73709a
+		summarizeBy: none
+		sourceColumn: payer_key
+
+	column payer_code
+		dataType: string
+		lineageTag: dddcde49-2ac2-4688-bc5d-bb04316c4417
+		sourceColumn: payer_code
+
+	column payer_name
+		dataType: string
+		lineageTag: 68decc58-9438-4e45-b1a3-c8a83d3b99dc
+		sourceColumn: payer_name
+
+	column payer_type
+		dataType: string
+		lineageTag: 0107c99c-dff9-4b84-8083-e36390e411a5
+		sourceColumn: payer_type
+
+	column contract_tier
+		dataType: string
+		lineageTag: 2e914e14-026f-4d9d-8852-b45cde41b919
+		sourceColumn: contract_tier
+
+	partition dim_payer = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pSqlEndpoint, pWarehouse),
+				    Data   = Source{[Schema="dbo", Item="dim_payer"]}[Data]
+				in
+				    Data
+

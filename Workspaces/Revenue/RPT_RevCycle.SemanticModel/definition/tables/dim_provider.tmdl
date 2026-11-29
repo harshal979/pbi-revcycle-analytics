@@ -1,0 +1,39 @@
+table dim_provider
+	lineageTag: e11a395a-0694-48bf-87aa-8ab62b240b84
+
+	column provider_key
+		dataType: int64
+		isHidden
+		lineageTag: f4511e34-948e-405c-a553-7f94f4964766
+		summarizeBy: none
+		sourceColumn: provider_key
+
+	column provider_code
+		dataType: string
+		lineageTag: 0f438e2f-dd24-48e9-a8cf-6f012ddf3725
+		sourceColumn: provider_code
+
+	column department_name
+		dataType: string
+		lineageTag: 4d387b01-06b6-46bf-83c0-325e9ff42dca
+		sourceColumn: department_name
+
+	column specialty
+		dataType: string
+		lineageTag: 5187898b-5a1a-443b-96bf-9144fe0beca4
+		sourceColumn: specialty
+
+	column region
+		dataType: string
+		lineageTag: 178dc5b4-1579-4702-ab6c-5c8db5a1072f
+		sourceColumn: region
+
+	partition dim_provider = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pSqlEndpoint, pWarehouse),
+				    Data   = Source{[Schema="dbo", Item="dim_provider"]}[Data]
+				in
+				    Data
+

@@ -1,0 +1,21 @@
+relationship fact_claim_service_date_key_dim_date_date_key
+	fromColumn: fact_claim.service_date_key
+	toColumn: dim_date.date_key
+
+relationship fact_claim_posted_date_key_dim_date_date_key
+	isActive: false
+	fromColumn: fact_claim.posted_date_key
+	toColumn: dim_date.date_key
+
+relationship fact_claim_payer_key_dim_payer_payer_key
+	fromColumn: fact_claim.payer_key
+	toColumn: dim_payer.payer_key
+
+relationship fact_claim_provider_key_dim_provider_provider_key
+	fromColumn: fact_claim.provider_key
+	toColumn: dim_provider.provider_key
+
+relationship fact_claim_service_line_key_dim_service_line_service_line_key
+	fromColumn: fact_claim.service_line_key
+	toColumn: dim_service_line.service_line_key
+
