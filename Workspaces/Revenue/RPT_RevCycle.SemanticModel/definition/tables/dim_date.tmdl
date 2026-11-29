@@ -1,0 +1,110 @@
+table dim_date
+	lineageTag: 60197e84-c965-4180-81f9-ffe62526f2e8
+	dataCategory: Time
+
+	column date_key
+		dataType: int64
+		isHidden
+		lineageTag: 30f12c42-5ad1-4c8f-b1d4-92c59a9340fe
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column full_date
+		dataType: dateTime
+		isUnique
+		formatString: dd mmm yyyy
+		lineageTag: ef9598c2-eefa-4146-a47a-c7f3cc31e6f0
+		summarizeBy: none
+		sourceColumn: full_date
+
+	column year_number
+		dataType: int64
+		lineageTag: 5c716bbe-411c-41f9-b121-8c5f19533993
+		summarizeBy: none
+		sourceColumn: year_number
+
+	column quarter_number
+		dataType: int64
+		isHidden
+		lineageTag: 38255fb7-df9b-4c13-b3e8-a6ab9987de39
+		summarizeBy: none
+		sourceColumn: quarter_number
+
+	column quarter_name
+		dataType: string
+		lineageTag: 678c9f81-4077-43bf-b764-2a89d9915c07
+		sourceColumn: quarter_name
+		sortByColumn: quarter_number
+
+	column month_number
+		dataType: int64
+		isHidden
+		lineageTag: 95af97a0-2636-4f75-b56b-610b8b492b78
+		summarizeBy: none
+		sourceColumn: month_number
+
+	column month_name
+		dataType: string
+		lineageTag: 975c4996-5090-4a5b-aba2-ae707d98da0c
+		sourceColumn: month_name
+		sortByColumn: month_number
+
+	column month_year
+		dataType: string
+		lineageTag: c5d82ac7-d553-4731-b37d-7f54d0525a8d
+		sourceColumn: month_year
+		sortByColumn: month_year_sort
+
+	column day_of_month
+		dataType: int64
+		lineageTag: 338c9444-96a9-453e-80dc-7d4c9115c577
+		summarizeBy: none
+		sourceColumn: day_of_month
+
+	column day_of_week
+		dataType: int64
+		isHidden
+		lineageTag: 2dbd1ad9-f89f-4ccd-a7d6-4e132fc7bac3
+		summarizeBy: none
+		sourceColumn: day_of_week
+
+	column day_name
+		dataType: string
+		lineageTag: 72931516-014d-4236-ba5e-10a7bf0e2740
+		sourceColumn: day_name
+		sortByColumn: day_of_week
+
+	column is_weekend
+		dataType: boolean
+		lineageTag: d31575a9-5a51-46b0-a1a3-bd8efcb2ae84
+		summarizeBy: none
+		sourceColumn: is_weekend
+
+	column fiscal_year
+		dataType: int64
+		lineageTag: b497b081-1b17-4594-a4e6-36e249976410
+		summarizeBy: none
+		sourceColumn: fiscal_year
+
+	column fiscal_quarter
+		dataType: int64
+		lineageTag: 403bbcf0-1719-4f65-bec7-6fd969de2742
+		summarizeBy: none
+		sourceColumn: fiscal_quarter
+
+	/// Numeric partner for month_year, which is text like "Jan 2025" and would otherwise sort alphabetically across years.
+	column month_year_sort = dim_date[year_number] * 100 + dim_date[month_number]
+		dataType: int64
+		isHidden
+		lineageTag: c802d0af-7660-4666-94b2-5572bfcf9e87
+		summarizeBy: none
+
+	partition dim_date = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pSqlEndpoint, pWarehouse),
+				    Data   = Source{[Schema="dbo", Item="dim_date"]}[Data]
+				in
+				    Data
+

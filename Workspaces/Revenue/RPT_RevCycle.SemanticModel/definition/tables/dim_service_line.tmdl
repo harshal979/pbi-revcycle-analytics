@@ -1,0 +1,34 @@
+table dim_service_line
+	lineageTag: 10feb9eb-f381-4756-b8dc-5e25180bd050
+
+	column service_line_key
+		dataType: int64
+		isHidden
+		lineageTag: 0db27d33-4231-426b-b879-34fdd7debda8
+		summarizeBy: none
+		sourceColumn: service_line_key
+
+	column service_line_code
+		dataType: string
+		lineageTag: 56e7341d-deda-4eb6-bf61-b9a014b5d627
+		sourceColumn: service_line_code
+
+	column service_line_name
+		dataType: string
+		lineageTag: 7702f35c-544c-42d8-b775-cf43cf81e1c9
+		sourceColumn: service_line_name
+
+	column care_setting
+		dataType: string
+		lineageTag: aa1d57df-74a3-48ee-ae1b-ef8c40ba6ef5
+		sourceColumn: care_setting
+
+	partition dim_service_line = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(pSqlEndpoint, pWarehouse),
+				    Data   = Source{[Schema="dbo", Item="dim_service_line"]}[Data]
+				in
+				    Data
+
