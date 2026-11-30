@@ -1,0 +1,166 @@
+# .github/workflows/fabric-deploy.yml
+ 
+name: fabric-deploy
+ 
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+ 
+jobs:
+  sync-and-deploy:
+    runs-on: ubuntu-latest
+    environment: test
+    steps:
+      - name: Acquire token, sync Dev from Git, deploy Dev -> Test
+        shell: pwsh
+        env:
+          TENANT_ID:     ${{ secrets.FABRIC_TENANT_ID }}
+          CLIENT_ID:     ${{ secrets.FABRIC_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.FABRIC_CLIENT_SECRET }}
+          WORKSPACE_ID:  ${{ secrets.FABRIC_WORKSPACE_ID }}
+          PIPELINE_ID:   ${{ secrets.FABRIC_PIPELINE_ID }}
+          DEV_STAGE_ID:  ${{ secrets.FABRIC_DEV_STAGE_ID }}
+          TEST_STAGE_ID: ${{ secrets.FABRIC_TEST_STAGE_ID }}
+        run: |
+          $base = "https://api.fabric.microsoft.com/v1"
+ 
+          # 1. client credentials token for the Fabric API
+          $token = (Invoke-RestMethod -Method Post `
+            -Uri "https://login.microsoftonline.com/$env:TENANT_ID/oauth2/v2.0/token" `
+            -Body @{
+              client_id     = $env:CLIENT_ID
+              client_secret = $env:CLIENT_SECRET
+              grant_type    = "client_credentials"
+              scope         = "https://api.fabric.microsoft.com/.default"
+            }).access_token
+          $headers = @{ Authorization = "Bearer $token" }
+ 
+          $json = "application/json"
+          $ws   = "$base/workspaces/$env:WORKSPACE_ID"
+          $pipe = "$base/deploymentPipelines/$env:PIPELINE_ID"
+ 
+          function Wait-Lro($response) {
+            $url = $response.Headers.Location
+            # in pwsh a header value is an array, and -Uri wants a string
+            if ($url -is [array]) { $url = $url[0] }
+            if (-not $url) { return }
+            do {
+              Start-Sleep -Seconds 10
+              $op = Invoke-RestMethod -Headers $headers -Uri $url
+              Write-Host "operation status: $($op.status)"
+            } while ($op.status -in @("NotStarted","Running"))
+            if ($op.status -ne "Succeeded") {
+              throw "Operation failed: $($op | ConvertTo-Json -Depth 5)"
+            }
+          }
+ 
+          # 2. update the Development workspace from Git
+          $status = Invoke-RestMethod -Headers $headers -Uri "$ws/git/status"
+          if ($status.remoteCommitHash -ne $status.workspaceHead) {
+            $body = @{
+              remoteCommitHash = $status.remoteCommitHash
+              workspaceHead    = $status.workspaceHead
+              options          = @{ allowOverrideItems = $true }
+            } | ConvertTo-Json
+            $r = Invoke-WebRequest -Method Post -Headers $headers `
+                   -ContentType $json -Uri "$ws/git/updateFromGit" -Body $body
+            Wait-Lro $r
+          } else {
+            Write-Host "Workspace already in sync with Git."
+          }
+ 
+          # 3. decide WHAT travels. Omit the items list and Fabric
+          #    deploys every supported item, the warehouse included.
+          #    itemId is the item's own id in this stage - see 13.6.
+          $allow = @("SemanticModel","Report")
+          $items = @( (Invoke-RestMethod -Headers $headers `
+                        -Uri "$pipe/stages/$env:DEV_STAGE_ID/items").value |
+            Where-Object { $_.itemType -in $allow } |
+            ForEach-Object {
+              @{ sourceItemId = $_.itemId; itemType = $_.itemType }
+            } )
+          if ($items.Count -eq 0) {
+            throw "Nothing matched: $($allow -join ', ') - refusing to deploy."
+          }
+          if ($items.sourceItemId -contains $null) {
+            throw "An item has no id - refusing to send a null reference."
+          }
+          $items | ForEach-Object {
+            Write-Host "  $($_.itemType) $($_.sourceItemId)"
+          }
+ 
+          # 4. deploy Development -> Test, those items only
+          $deploy = @{
+            sourceStageId = $env:DEV_STAGE_ID
+            targetStageId = $env:TEST_STAGE_ID
+            items         = $items
+            note          = "Automated deploy from commit $env:GITHUB_SHA"
+          } | ConvertTo-Json -Depth 5
+          $r = Invoke-WebRequest -Method Post -Headers $headers `
+                 -ContentType $json -Uri "$pipe/deploy" -Body $deploy
+          Wait-Lro $r
+  deploy-prod:
+    needs: sync-and-deploy
+    runs-on: ubuntu-latest
+    environment: prod          # the required reviewer pauses the run here
+    steps:
+      - name: Deploy Test -> Production
+        shell: pwsh
+        env:
+          TENANT_ID:     ${{ secrets.FABRIC_TENANT_ID }}
+          CLIENT_ID:     ${{ secrets.FABRIC_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.FABRIC_CLIENT_SECRET }}
+          PIPELINE_ID:   ${{ secrets.FABRIC_PIPELINE_ID }}
+          TEST_STAGE_ID: ${{ secrets.FABRIC_TEST_STAGE_ID }}
+          PROD_STAGE_ID: ${{ secrets.FABRIC_PROD_STAGE_ID }}
+        run: |
+          # the token, the poll and the allow-list are the same as the
+          # job above. Only the two stages move on by one.
+          $base = "https://api.fabric.microsoft.com/v1"
+          $token = (Invoke-RestMethod -Method Post `
+            -Uri "https://login.microsoftonline.com/$env:TENANT_ID/oauth2/v2.0/token" `
+            -Body @{
+              client_id     = $env:CLIENT_ID
+              client_secret = $env:CLIENT_SECRET
+              grant_type    = "client_credentials"
+              scope         = "https://api.fabric.microsoft.com/.default"
+            }).access_token
+          $headers = @{ Authorization = "Bearer $token" }
+          $pipe = "$base/deploymentPipelines/$env:PIPELINE_ID"
+ 
+          function Wait-Lro($response) {
+            $url = $response.Headers.Location
+            if ($url -is [array]) { $url = $url[0] }
+            if (-not $url) { return }
+            do {
+              Start-Sleep -Seconds 10
+              $op = Invoke-RestMethod -Headers $headers -Uri $url
+              Write-Host "operation status: $($op.status)"
+            } while ($op.status -in @("NotStarted","Running"))
+            if ($op.status -ne "Succeeded") {
+              throw "Operation failed: $($op | ConvertTo-Json -Depth 5)"
+            }
+          }
+ 
+          $allow = @("SemanticModel","Report")
+          $items = @( (Invoke-RestMethod -Headers $headers `
+                        -Uri "$pipe/stages/$env:TEST_STAGE_ID/items").value |
+            Where-Object { $_.itemType -in $allow } |
+            ForEach-Object {
+              @{ sourceItemId = $_.itemId; itemType = $_.itemType }
+            } )
+          if ($items.Count -eq 0 -or $items.sourceItemId -contains $null) {
+            throw "Test stage did not list the expected items."
+          }
+ 
+          $deploy = @{
+            sourceStageId = $env:TEST_STAGE_ID
+            targetStageId = $env:PROD_STAGE_ID
+            items         = $items
+            note          = "Reviewed deploy from commit $env:GITHUB_SHA"
+          } | ConvertTo-Json -Depth 5
+          $r = Invoke-WebRequest -Method Post -Headers $headers `
+                 -ContentType "application/json" -Uri "$pipe/deploy" `
+                 -Body $deploy
+          Wait-Lro $r
