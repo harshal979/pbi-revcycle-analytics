@@ -1,0 +1,11 @@
+# Written by Power BI Desktop
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
+ 
+# Added: never commit binaries or local artefacts
+*.pbix
+*.pbit
+**/.pbi/unappliedChanges.json
+.vscode/
+*.tmp
+~$*
